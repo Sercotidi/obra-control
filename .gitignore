@@ -6,3 +6,7 @@ __pycache__/
 .idea/
 .env
 *.db
+
+# Soportes que suben los usuarios (se deja la carpeta vacía)
+soportes/*
+!soportes/.gitkeep
