@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bulma@1.0.4/css/bulma.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@mdi/font@7.4.47/css/materialdesignicons.min.css">
+    <title>{% block title %}ObraControl{% endblock %}</title>
+</head>
+<body>
+{% include 'includes/navbar.html' %}
+
+<main class="section">
+    <div class="container">
+        {% block content %}{% endblock %}
+    </div>
+</main>
+
+{% include 'includes/footer.html' %}
+
+<script>
+    document.addEventListener('DOMContentLoaded', () => {
+        document.querySelectorAll('.navbar-burger').forEach(boton => {
+            boton.addEventListener('click', () => {
+                boton.classList.toggle('is-active');
+                document.getElementById(boton.dataset.target).classList.toggle('is-active');
+            });
+        });
+
+        const archivo = document.getElementById('soporte');
+        const nombre = document.getElementById('nombre-archivo');
+        if (archivo && nombre) {
+            archivo.addEventListener('change', () => {
+                nombre.textContent = archivo.files.length ? archivo.files[0].name : 'Ningún archivo seleccionado';
+            });
+        }
+    });
+</script>
+</body>
+</html>

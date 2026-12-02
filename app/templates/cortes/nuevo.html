@@ -1,0 +1,70 @@
+{% extends 'base.html' %}
+{% block title %}Nuevo corte{% endblock %}
+{% block content %}
+<div class="box" style="max-width: 750px; margin: auto;">
+    <h1 class="title is-4 has-text-centered">Registrar corte de cobro</h1>
+    <p class="subtitle is-6 has-text-centered">
+        Contrato {{ contrato.numero_contrato }} · Valor {{ contrato.valor_contrato | pesos }}
+    </p>
+
+    {% if error %}
+    <div class="notification is-danger is-light">{{ error }}</div>
+    {% endif %}
+
+    <form method="post" enctype="multipart/form-data" action="/contratos/{{ contrato.id }}/cortes/nuevo">
+        <div class="columns is-multiline">
+            <div class="column is-one-third">
+                <label class="label">Número de corte</label>
+                <input class="input" type="number" min="1" name="numero_corte" value="{{ datos.numero_corte or '' }}" required>
+            </div>
+            <div class="column is-one-third">
+                <label class="label">Fecha del corte</label>
+                <input class="input" type="date" name="fecha_corte" value="{{ datos.fecha_corte or '' }}" required>
+            </div>
+            <div class="column is-one-third">
+                <label class="label">Estado</label>
+                <div class="select is-fullwidth">
+                    <select name="estado">
+                        {% for estado in estados %}
+                        <option value="{{ estado.value }}" {% if datos.estado == estado %}selected{% endif %}>{{ estado.value }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="column is-full">
+                <label class="label">Valor bruto (COP)</label>
+                <div class="control has-icons-left">
+                    <input class="input" type="number" min="1" name="valor_bruto" value="{{ datos.valor_bruto or '' }}" required>
+                    <span class="icon is-left"><i class="mdi mdi-currency-usd"></i></span>
+                </div>
+            </div>
+            <div class="column is-full">
+                <label class="label">Observaciones</label>
+                <textarea class="textarea" name="observaciones" maxlength="300" rows="2">{{ datos.observaciones or '' }}</textarea>
+            </div>
+            <div class="column is-full">
+                <label class="label">Soporte (opcional)</label>
+                <div class="file has-name is-fullwidth">
+                    <label class="file-label">
+                        <input class="file-input" type="file" name="soporte" id="soporte" accept=".jpg,.jpeg,.png,.pdf">
+                        <span class="file-cta">
+                            <span class="file-icon"><i class="mdi mdi-upload"></i></span>
+                            <span class="file-label">Escoger archivo…</span>
+                        </span>
+                        <span class="file-name" id="nombre-archivo">Ningún archivo seleccionado</span>
+                    </label>
+                </div>
+                <p class="help">Acta o foto del corte en JPG, PNG o PDF</p>
+            </div>
+        </div>
+
+        <div class="buttons is-centered mt-4">
+            <button class="button is-success" type="submit">
+                <span class="icon"><i class="mdi mdi-content-save"></i></span>
+                <span>Guardar corte</span>
+            </button>
+            <a class="button is-light" href="/contratos/{{ contrato.id }}">Cancelar</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

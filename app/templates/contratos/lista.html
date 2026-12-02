@@ -1,0 +1,27 @@
+{% extends 'base.html' %}
+{% block title %}Contratos{% endblock %}
+{% block content %}
+<div class="level">
+    <div class="level-left">
+        <h1 class="title">Contratos</h1>
+    </div>
+    <div class="level-right">
+        <div class="buttons has-addons">
+            <a href="/contratos?ver=activos" class="button {% if ver == 'activos' %}is-link is-selected{% endif %}">Activos</a>
+            <a href="/contratos?ver=todos" class="button {% if ver == 'todos' %}is-link is-selected{% endif %}">Todos</a>
+        </div>
+    </div>
+</div>
+
+{% if contratos %}
+<div class="columns is-multiline">
+    {% for contrato in contratos %}
+        {% include 'includes/contrato_card.html' %}
+    {% endfor %}
+</div>
+{% else %}
+<div class="notification is-light">
+    Todavía no hay contratos. <a href="/contratos/nuevo">Registra el primero</a>.
+</div>
+{% endif %}
+{% endblock %}

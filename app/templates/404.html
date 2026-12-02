@@ -1,0 +1,16 @@
+{% extends 'base.html' %}
+{% block title %}404 - No encontrado{% endblock %}
+{% block content %}
+<section class="hero is-medium is-warning">
+    <div class="hero-body has-text-centered">
+        <span class="icon is-large"><i class="mdi mdi-traffic-cone mdi-48px"></i></span>
+        <h1 class="title is-1 mt-4">404</h1>
+        <h2 class="subtitle is-4">No encontramos lo que buscas</h2>
+        {% if detalle %}<p class="mb-5">{{ detalle }}</p>{% endif %}
+        <a href="/contratos" class="button is-dark">
+            <span class="icon"><i class="mdi mdi-arrow-left"></i></span>
+            <span>Volver a los contratos</span>
+        </a>
+    </div>
+</section>
+{% endblock %}

@@ -1,0 +1,44 @@
+<nav class="navbar is-dark" role="navigation" aria-label="menú principal">
+    <div class="navbar-brand">
+        <a class="navbar-item" href="/">
+            <span class="icon"><i class="mdi mdi-crane mdi-24px"></i></span>
+            <strong class="ml-2">ObraControl</strong>
+        </a>
+        <a role="button" class="navbar-burger" aria-label="menu" aria-expanded="false" data-target="menu-principal">
+            <span aria-hidden="true"></span>
+            <span aria-hidden="true"></span>
+            <span aria-hidden="true"></span>
+            <span aria-hidden="true"></span>
+        </a>
+    </div>
+
+    <div id="menu-principal" class="navbar-menu">
+        <div class="navbar-start">
+            <a class="navbar-item" href="/">Inicio</a>
+            <a class="navbar-item" href="/contratos">Contratos</a>
+            <a class="navbar-item" href="/base-de-datos">Base de datos</a>
+            <a class="navbar-item" href="/docs">API</a>
+        </div>
+
+        <div class="navbar-end">
+            <div class="navbar-item">
+                <form class="field has-addons" action="/contratos/buscar" method="get">
+                    <p class="control">
+                        <input class="input" type="text" name="q" placeholder="N° de contrato" required>
+                    </p>
+                    <p class="control">
+                        <button type="submit" class="button is-info">
+                            <span class="icon"><i class="mdi mdi-magnify"></i></span>
+                        </button>
+                    </p>
+                </form>
+            </div>
+            <div class="navbar-item">
+                <a class="button is-primary" href="/contratos/nuevo">
+                    <span class="icon"><i class="mdi mdi-plus"></i></span>
+                    <strong>Nuevo contrato</strong>
+                </a>
+            </div>
+        </div>
+    </div>
+</nav>

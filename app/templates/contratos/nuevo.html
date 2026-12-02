@@ -1,0 +1,68 @@
+{% extends 'base.html' %}
+{% block title %}Nuevo contrato{% endblock %}
+{% block content %}
+<div class="box" style="max-width: 750px; margin: auto;">
+    <h1 class="title is-4 has-text-centered">Registrar contrato</h1>
+
+    {% if error %}
+    <div class="notification is-danger is-light">{{ error }}</div>
+    {% endif %}
+
+    <form method="post" action="/contratos/nuevo">
+        <div class="columns is-multiline">
+            <div class="column is-half">
+                <label class="label">Número de contrato</label>
+                <div class="control has-icons-left">
+                    <input class="input" type="text" name="numero_contrato" value="{{ datos.numero_contrato or '' }}" required>
+                    <span class="icon is-left"><i class="mdi mdi-pound"></i></span>
+                </div>
+            </div>
+            <div class="column is-half">
+                <label class="label">Nombre de la obra</label>
+                <div class="control has-icons-left">
+                    <input class="input" type="text" name="nombre_obra" value="{{ datos.nombre_obra or '' }}" required>
+                    <span class="icon is-left"><i class="mdi mdi-office-building"></i></span>
+                </div>
+            </div>
+            <div class="column is-half">
+                <label class="label">Empresa cliente</label>
+                <div class="control has-icons-left">
+                    <input class="input" type="text" name="empresa_cliente" value="{{ datos.empresa_cliente or '' }}" required>
+                    <span class="icon is-left"><i class="mdi mdi-domain"></i></span>
+                </div>
+            </div>
+            <div class="column is-half">
+                <label class="label">Contratista</label>
+                <div class="control has-icons-left">
+                    <input class="input" type="text" name="nombre_contratista" value="{{ datos.nombre_contratista or '' }}" required>
+                    <span class="icon is-left"><i class="mdi mdi-account-hard-hat"></i></span>
+                </div>
+            </div>
+            <div class="column is-half">
+                <label class="label">Fecha de inicio</label>
+                <input class="input" type="date" name="fecha_inicio" value="{{ datos.fecha_inicio or '' }}" required>
+            </div>
+            <div class="column is-half">
+                <label class="label">Fecha de fin</label>
+                <input class="input" type="date" name="fecha_fin" value="{{ datos.fecha_fin or '' }}" required>
+            </div>
+            <div class="column is-full">
+                <label class="label">Valor del contrato (COP)</label>
+                <div class="control has-icons-left">
+                    <input class="input" type="number" name="valor_contrato" min="1" value="{{ datos.valor_contrato or '' }}" required>
+                    <span class="icon is-left"><i class="mdi mdi-currency-usd"></i></span>
+                </div>
+                <p class="help">Escríbelo sin puntos, por ejemplo 5000000</p>
+            </div>
+        </div>
+
+        <div class="buttons is-centered mt-4">
+            <button class="button is-link" type="submit">
+                <span class="icon"><i class="mdi mdi-content-save"></i></span>
+                <span>Guardar contrato</span>
+            </button>
+            <a class="button is-light" href="/contratos">Cancelar</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

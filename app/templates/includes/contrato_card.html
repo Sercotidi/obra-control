@@ -1,0 +1,29 @@
+<div class="column is-one-third-desktop is-half-tablet">
+    <div class="card {% if not contrato.activo %}has-background-light{% endif %}">
+        <div class="card-content">
+            <p class="title is-5">
+                <span class="icon"><i class="mdi mdi-file-document-outline"></i></span>
+                {{ contrato.numero_contrato }}
+            </p>
+            <p class="subtitle is-6">{{ contrato.nombre_obra }}</p>
+            <div class="tags">
+                <span class="tag is-info is-light">{{ contrato.nombre_contratista }}</span>
+                {% if contrato.activo %}
+                <span class="tag is-success">Activo</span>
+                {% else %}
+                <span class="tag is-dark">Inactivo</span>
+                {% endif %}
+            </div>
+            <p><strong>Valor:</strong> {{ contrato.valor_contrato | pesos }}</p>
+            <p class="is-size-7 has-text-grey">
+                {{ contrato.fecha_inicio.strftime('%d/%m/%Y') }} – {{ contrato.fecha_fin.strftime('%d/%m/%Y') }}
+            </p>
+        </div>
+        <footer class="card-footer">
+            <a href="/contratos/{{ contrato.id }}" class="card-footer-item">
+                <span class="icon"><i class="mdi mdi-eye"></i></span>
+                <span>Ver detalle</span>
+            </a>
+        </footer>
+    </div>
+</div>

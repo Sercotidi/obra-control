@@ -1,0 +1,151 @@
+{% extends 'base.html' %}
+{% block title %}Contrato {{ contrato.numero_contrato }}{% endblock %}
+{% block content %}
+
+{% if error %}
+<div class="notification is-danger is-light">{{ error }}</div>
+{% endif %}
+
+<div class="box">
+    <div class="level">
+        <div class="level-left">
+            <div>
+                <h1 class="title">{{ contrato.numero_contrato }} · {{ contrato.nombre_obra }}</h1>
+                <p class="subtitle is-6">
+                    Cliente: <strong>{{ contrato.empresa_cliente }}</strong> ·
+                    Contratista: <strong>{{ contrato.nombre_contratista }}</strong>
+                </p>
+            </div>
+        </div>
+        <div class="level-right">
+            {% if contrato.activo %}
+            <span class="tag is-success is-medium">Activo</span>
+            {% else %}
+            <span class="tag is-dark is-medium">Inactivo</span>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="columns has-text-centered">
+        <div class="column">
+            <p class="heading">Valor del contrato</p>
+            <p class="title is-5">{{ contrato.valor_contrato | pesos }}</p>
+        </div>
+        <div class="column">
+            <p class="heading">Valor ejecutado</p>
+            <p class="title is-5">{{ valor_ejecutado | pesos }}</p>
+        </div>
+        <div class="column">
+            <p class="heading">Cortes aprobados</p>
+            <p class="title is-5">{{ valor_aprobado | pesos }}</p>
+        </div>
+        <div class="column">
+            <p class="heading">Vigencia</p>
+            <p class="title is-6">{{ contrato.fecha_inicio.strftime('%d/%m/%Y') }} – {{ contrato.fecha_fin.strftime('%d/%m/%Y') }}</p>
+        </div>
+    </div>
+
+    <p class="mb-1">Avance cobrado (cortes aprobados): <strong>{{ avance }}%</strong></p>
+    <progress class="progress is-success" value="{{ avance }}" max="100">{{ avance }}%</progress>
+
+    <p class="is-size-7 has-text-grey">
+        Registrado el {{ contrato.creado_en | fecha_hora }}
+        {% if contrato.actualizado_en %} · Última actualización {{ contrato.actualizado_en | fecha_hora }}{% endif %}
+    </p>
+</div>
+
+<div class="box">
+    <div class="level">
+        <div class="level-left"><h2 class="title is-5">Actividades</h2></div>
+        {% if contrato.activo %}
+        <div class="level-right">
+            <a class="button is-small is-warning" href="/contratos/{{ contrato.id }}/actividades/nueva">
+                <span class="icon"><i class="mdi mdi-plus"></i></span><span>Agregar actividad</span>
+            </a>
+        </div>
+        {% endif %}
+    </div>
+    {% if actividades %}
+    <div class="table-container">
+        <table class="table is-fullwidth is-striped is-hoverable">
+            <thead>
+            <tr>
+                <th>Actividad</th><th>Unidad</th><th>Contratado</th><th>Ejecutado</th>
+                <th>Precio unitario</th><th>Valor ejecutado</th>
+            </tr>
+            </thead>
+            <tbody>
+            {% for a in actividades %}
+            <tr>
+                <td>{{ a.nombre_actividad }}</td>
+                <td>{{ a.unidad_medida }}</td>
+                <td>{{ a.cantidad_contratada | numero }}</td>
+                <td>{{ a.cantidad_ejecutada | numero }}</td>
+                <td>{{ a.precio_unitario | pesos }}</td>
+                <td>{{ (a.cantidad_ejecutada * a.precio_unitario) | pesos }}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="has-text-grey">Este contrato todavía no tiene actividades.</p>
+    {% endif %}
+</div>
+
+<div class="box">
+    <div class="level">
+        <div class="level-left"><h2 class="title is-5">Cortes de cobro</h2></div>
+        {% if contrato.activo %}
+        <div class="level-right">
+            <a class="button is-small is-success" href="/contratos/{{ contrato.id }}/cortes/nuevo">
+                <span class="icon"><i class="mdi mdi-plus"></i></span><span>Registrar corte</span>
+            </a>
+        </div>
+        {% endif %}
+    </div>
+    {% if cortes %}
+    <div class="table-container">
+        <table class="table is-fullwidth is-striped is-hoverable">
+            <thead>
+            <tr><th>N°</th><th>Fecha</th><th>Valor</th><th>Estado</th><th>Observaciones</th><th>Soporte</th></tr>
+            </thead>
+            <tbody>
+            {% for c in cortes %}
+            <tr>
+                <td>{{ c.numero_corte }}</td>
+                <td>{{ c.fecha_corte.strftime('%d/%m/%Y') }}</td>
+                <td>{{ c.valor_bruto | pesos }}</td>
+                <td><span class="tag {{ COLOR_ESTADO[c.estado.value] }}">{{ c.estado.value }}</span></td>
+                <td>{{ c.observaciones or '—' }}</td>
+                <td>
+                    {% if c.soporte_path %}
+                    <a href="{{ c.soporte_path }}" target="_blank">
+                        <span class="icon"><i class="mdi mdi-paperclip"></i></span>Ver
+                    </a>
+                    {% else %}—{% endif %}
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="has-text-grey">Este contrato todavía no tiene cortes.</p>
+    {% endif %}
+</div>
+
+<div class="buttons">
+    <a href="/contratos" class="button is-light">
+        <span class="icon"><i class="mdi mdi-arrow-left"></i></span><span>Volver</span>
+    </a>
+    {% if contrato.activo %}
+    <form method="post" action="/contratos/{{ contrato.id }}/desactivar"
+          onsubmit="return confirm('¿Seguro que quieres desactivar este contrato?');">
+        <button class="button is-danger is-outlined" type="submit">
+            <span class="icon"><i class="mdi mdi-archive"></i></span><span>Desactivar contrato</span>
+        </button>
+    </form>
+    {% endif %}
+</div>
+{% endblock %}

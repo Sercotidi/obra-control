@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+{% block title %}Nueva actividad{% endblock %}
+{% block content %}
+<div class="box" style="max-width: 750px; margin: auto;">
+    <h1 class="title is-4 has-text-centered">Agregar actividad</h1>
+    <p class="subtitle is-6 has-text-centered">Contrato {{ contrato.numero_contrato }} · {{ contrato.nombre_obra }}</p>
+
+    {% if error %}
+    <div class="notification is-danger is-light">{{ error }}</div>
+    {% endif %}
+
+    <form method="post" action="/contratos/{{ contrato.id }}/actividades/nueva">
+        <div class="columns is-multiline">
+            <div class="column is-two-thirds">
+                <label class="label">Nombre de la actividad</label>
+                <div class="control has-icons-left">
+                    <input class="input" type="text" name="nombre_actividad" value="{{ datos.nombre_actividad or '' }}" required>
+                    <span class="icon is-left"><i class="mdi mdi-wall"></i></span>
+                </div>
+            </div>
+            <div class="column is-one-third">
+                <label class="label">Unidad</label>
+                <div class="select is-fullwidth">
+                    <select name="unidad_medida" required>
+                        {% for unidad in unidades %}
+                        <option value="{{ unidad }}" {% if datos.unidad_medida == unidad %}selected{% endif %}>{{ unidad }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+            <div class="column is-one-third">
+                <label class="label">Cantidad contratada</label>
+                <input class="input" type="number" step="0.01" min="0.01" name="cantidad_contratada" value="{{ datos.cantidad_contratada or '' }}" required>
+            </div>
+            <div class="column is-one-third">
+                <label class="label">Cantidad ejecutada</label>
+                <input class="input" type="number" step="0.01" min="0" name="cantidad_ejecutada" value="{{ datos.cantidad_ejecutada or 0 }}">
+                <p class="help">No puede superar lo contratado</p>
+            </div>
+            <div class="column is-one-third">
+                <label class="label">Precio unitario (COP)</label>
+                <input class="input" type="number" min="1" name="precio_unitario" value="{{ datos.precio_unitario or '' }}" required>
+            </div>
+        </div>
+
+        <div class="buttons is-centered mt-4">
+            <button class="button is-warning" type="submit">
+                <span class="icon"><i class="mdi mdi-content-save"></i></span>
+                <span>Guardar actividad</span>
+            </button>
+            <a class="button is-light" href="/contratos/{{ contrato.id }}">Cancelar</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

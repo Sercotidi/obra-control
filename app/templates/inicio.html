@@ -1,0 +1,44 @@
+{% extends 'base.html' %}
+{% block title %}ObraControl - Inicio{% endblock %}
+{% block content %}
+<section class="hero is-link mb-5">
+    <div class="hero-body">
+        <p class="title">ObraControl</p>
+        <p class="subtitle">Control de contratos de obra, actividades ejecutadas y cortes de cobro.</p>
+    </div>
+</section>
+
+<div class="columns">
+    <div class="column">
+        <div class="box has-text-centered">
+            <span class="icon is-large has-text-link"><i class="mdi mdi-file-document-multiple mdi-36px"></i></span>
+            <p class="heading">Contratos activos</p>
+            <p class="title">{{ resumen.contratos }}</p>
+        </div>
+    </div>
+    <div class="column">
+        <div class="box has-text-centered">
+            <span class="icon is-large has-text-warning"><i class="mdi mdi-wall mdi-36px"></i></span>
+            <p class="heading">Actividades activas</p>
+            <p class="title">{{ resumen.actividades }}</p>
+        </div>
+    </div>
+    <div class="column">
+        <div class="box has-text-centered">
+            <span class="icon is-large has-text-success"><i class="mdi mdi-cash-multiple mdi-36px"></i></span>
+            <p class="heading">Cortes activos</p>
+            <p class="title">{{ resumen.cortes }}</p>
+        </div>
+    </div>
+</div>
+
+<div class="content">
+    <h3>¿Cómo se usa?</h3>
+    <ol>
+        <li>Registra un <a href="/contratos/nuevo">contrato</a> con el subcontratista.</li>
+        <li>Entra al detalle del contrato y agrega sus actividades (cantidades y precios).</li>
+        <li>Registra los cortes de cobro y, si quieres, sube el acta o foto de soporte.</li>
+    </ol>
+    <p>También puedes probar todo desde la <a href="/docs">documentación de la API</a>.</p>
+</div>
+{% endblock %}
