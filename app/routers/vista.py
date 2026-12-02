@@ -1,5 +1,3 @@
-# Página para VER la base de datos como cuadros (una tabla por modelo).
-# Abre http://127.0.0.1:8000/base-de-datos mientras haces POST en /docs y se va llenando.
 from html import escape
 
 from fastapi import APIRouter, Depends
@@ -13,7 +11,7 @@ router = APIRouter(tags=["Ver base de datos"])
 
 
 def tabla(titulo: str, modelo, session: Session) -> str:
-    columnas = ["id"] + [c for c in modelo.model_fields.keys() if c != "id"]  # el id primero
+    columnas = ["id"] + [c for c in modelo.model_fields.keys() if c != "id"]
     filas = session.exec(select(modelo)).all()
     html = f"<h2>{titulo} ({len(filas)} registros)</h2><table><tr>"
     html += "".join(f"<th>{c}</th>" for c in columnas) + "</tr>"
