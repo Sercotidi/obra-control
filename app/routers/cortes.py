@@ -1,17 +1,18 @@
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from sqlmodel import Session, select
 
 from app.database import get_session, obtener_o_404
-from app.models import Contrato, Corte, CorteBase, EstadoCorte
+from app.models import Contrato, Corte, CorteBase, ahora
+from app.utils.archivos import guardar_soporte
+from app.utils.terminos import EstadoCorte
 
-router = APIRouter(prefix="/cortes", tags=["Cortes"])
+router = APIRouter(prefix="/api/cortes", tags=["Cortes"])
 
 
 def revisar_datos(datos: CorteBase, session: Session, id_actual: Optional[int] = None):
-    """Reglas al crear o editar un corte."""
-    contrato = obtener_o_404(session, Contrato, datos.contrato_id)  # el contrato debe existir
+    contrato = obtener_o_404(session, Contrato, datos.contrato_id)
     if not contrato.activo:
         raise HTTPException(status_code=409, detail="El contrato está inactivo")
     if datos.valor_bruto > contrato.valor_contrato:
@@ -23,7 +24,6 @@ def revisar_datos(datos: CorteBase, session: Session, id_actual: Optional[int] =
         raise HTTPException(status_code=409, detail="Ya existe ese número de corte en el contrato")
 
 
-# CREATE
 @router.post("", response_model=Corte, status_code=201)
 def crear_corte(datos: CorteBase, session: Session = Depends(get_session)):
     revisar_datos(datos, session)
@@ -34,7 +34,6 @@ def crear_corte(datos: CorteBase, session: Session = Depends(get_session)):
     return corte
 
 
-# READ (lista) + FILTROS: por contrato, por estado y por activo
 @router.get("", response_model=list[Corte])
 def listar_cortes(contrato_id: Optional[int] = None, estado: Optional[EstadoCorte] = None,
                   activo: Optional[bool] = None, session: Session = Depends(get_session)):
@@ -48,36 +47,45 @@ def listar_cortes(contrato_id: Optional[int] = None, estado: Optional[EstadoCort
     return session.exec(consulta).all()
 
 
-# READ (uno por ID)
 @router.get("/{corte_id}", response_model=Corte)
 def obtener_corte(corte_id: int, session: Session = Depends(get_session)):
     return obtener_o_404(session, Corte, corte_id)
 
 
-# UPDATE
 @router.put("/{corte_id}", response_model=Corte)
 def actualizar_corte(corte_id: int, datos: CorteBase, session: Session = Depends(get_session)):
     corte = obtener_o_404(session, Corte, corte_id)
-    # Regla: un corte aprobado ya no se modifica
+    # Regla: un corte aprobado no se modifica ni se elimina
     if corte.estado == EstadoCorte.aprobado:
         raise HTTPException(status_code=409, detail="Un corte aprobado no se puede modificar")
     revisar_datos(datos, session, id_actual=corte_id)
     for campo, valor in datos.model_dump().items():
         setattr(corte, campo, valor)
+    corte.actualizado_en = ahora()
     session.add(corte)
     session.commit()
     session.refresh(corte)
     return corte
 
 
-# DELETE lógico
 @router.delete("/{corte_id}")
 def eliminar_corte(corte_id: int, session: Session = Depends(get_session)):
     corte = obtener_o_404(session, Corte, corte_id)
-    # Regla de eliminación: un corte aprobado no se elimina
+
     if corte.estado == EstadoCorte.aprobado:
         raise HTTPException(status_code=409, detail="No se puede eliminar un corte aprobado")
     corte.activo = False
+    corte.actualizado_en = ahora()
     session.add(corte)
     session.commit()
     return {"mensaje": f"Corte {corte_id} eliminado (queda en el histórico)"}
+
+@router.post("/{corte_id}/soporte", response_model=Corte)
+def subir_soporte(corte_id: int, archivo: UploadFile = File(...), session: Session = Depends(get_session)):
+    corte = obtener_o_404(session, Corte, corte_id)
+    corte.soporte_path = guardar_soporte(archivo, corte_id)
+    corte.actualizado_en = ahora()
+    session.add(corte)
+    session.commit()
+    session.refresh(corte)
+    return corte
