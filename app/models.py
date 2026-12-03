@@ -1,7 +1,7 @@
 from datetime import date, datetime, timedelta, timezone
 from typing import Optional
 
-from sqlmodel import Field, SQLModel
+from sqlmodel import Field, Relationship, SQLModel
 
 from app.utils.terminos import EstadoCorte
 
@@ -11,6 +11,22 @@ HORA_COLOMBIA = timezone(timedelta(hours=-5))
 
 def ahora() -> datetime:
     return datetime.now(HORA_COLOMBIA)
+
+
+# ---------------------------------------------------------------------------
+# Relaciones del modelo:
+#   Contrato 1 ── N Actividad   (un contrato tiene muchas actividades)
+#   Contrato 1 ── N Corte       (un contrato tiene muchos cortes de cobro)
+#   Corte    N ── M Actividad   (un corte cobra varias actividades y una
+#                                actividad se cobra en varios cortes)
+# La relación N:M se guarda en la tabla intermedia CorteActividad.
+# ---------------------------------------------------------------------------
+
+
+class CorteActividad(SQLModel, table=True):
+    """Tabla intermedia de la relación N:M entre cortes y actividades."""
+    corte_id: int = Field(foreign_key="corte.id", primary_key=True)
+    actividad_id: int = Field(foreign_key="actividad.id", primary_key=True)
 
 
 class ContratoBase(SQLModel):
@@ -29,6 +45,9 @@ class Contrato(ContratoBase, table=True):
     creado_en: datetime = Field(default_factory=ahora)
     actualizado_en: Optional[datetime] = None
 
+    actividades: list["Actividad"] = Relationship(back_populates="contrato")
+    cortes: list["Corte"] = Relationship(back_populates="contrato")
+
 
 class ActividadBase(SQLModel):
     contrato_id: int = Field(foreign_key="contrato.id")
@@ -44,6 +63,17 @@ class Actividad(ActividadBase, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
     creado_en: datetime = Field(default_factory=ahora)
     actualizado_en: Optional[datetime] = None
+
+    contrato: Optional[Contrato] = Relationship(back_populates="actividades")
+    cortes: list["Corte"] = Relationship(back_populates="actividades", link_model=CorteActividad)
+
+    @property
+    def valor_contratado(self) -> float:
+        return self.cantidad_contratada * self.precio_unitario
+
+    @property
+    def valor_ejecutado(self) -> float:
+        return self.cantidad_ejecutada * self.precio_unitario
 
 
 class CorteBase(SQLModel):
@@ -61,3 +91,6 @@ class Corte(CorteBase, table=True):
     soporte_path: Optional[str] = None
     creado_en: datetime = Field(default_factory=ahora)
     actualizado_en: Optional[datetime] = None
+
+    contrato: Optional[Contrato] = Relationship(back_populates="cortes")
+    actividades: list[Actividad] = Relationship(back_populates="cortes", link_model=CorteActividad)
