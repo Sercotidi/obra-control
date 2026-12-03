@@ -45,6 +45,8 @@
         </div>
     </div>
 
+    <p class="mb-1">Avance de obra (valor ejecutado): <strong>{{ avance_obra }}%</strong></p>
+    <progress class="progress is-link" value="{{ avance_obra }}" max="100">{{ avance_obra }}%</progress>
     <p class="mb-1">Avance cobrado (cortes aprobados): <strong>{{ avance }}%</strong></p>
     <progress class="progress is-success" value="{{ avance }}" max="100">{{ avance }}%</progress>
 
@@ -71,7 +73,7 @@
             <thead>
             <tr>
                 <th>Actividad</th><th>Unidad</th><th>Contratado</th><th>Ejecutado</th>
-                <th>Precio unitario</th><th>Valor ejecutado</th>
+                <th>Precio unitario</th><th>Valor ejecutado</th><th>Avance</th>{% if contrato.activo %}<th></th>{% endif %}
             </tr>
             </thead>
             <tbody>
@@ -82,7 +84,22 @@
                 <td>{{ a.cantidad_contratada | numero }}</td>
                 <td>{{ a.cantidad_ejecutada | numero }}</td>
                 <td>{{ a.precio_unitario | pesos }}</td>
-                <td>{{ (a.cantidad_ejecutada * a.precio_unitario) | pesos }}</td>
+                <td>{{ a.valor_ejecutado | pesos }}</td>
+                <td>{{ (a.cantidad_ejecutada * 100 / a.cantidad_contratada) | round | int }}%</td>
+                {% if contrato.activo %}
+                <td class="has-text-right" style="white-space: nowrap;">
+                    <a class="button is-small is-light" title="Editar / registrar avance"
+                       href="/contratos/{{ contrato.id }}/actividades/{{ a.id }}/editar">
+                        <span class="icon"><i class="mdi mdi-pencil"></i></span>
+                    </a>
+                    <form method="post" action="/contratos/{{ contrato.id }}/actividades/{{ a.id }}/desactivar" style="display:inline"
+                          onsubmit="return confirm('¿Desactivar esta actividad?');">
+                        <button class="button is-small is-danger is-light" type="submit" title="Desactivar">
+                            <span class="icon"><i class="mdi mdi-archive"></i></span>
+                        </button>
+                    </form>
+                </td>
+                {% endif %}
             </tr>
             {% endfor %}
             </tbody>
@@ -109,7 +126,7 @@
     <div class="table-container">
         <table class="table is-fullwidth is-striped is-hoverable">
             <thead>
-            <tr><th>N°</th><th>Fecha</th><th>Valor</th><th>Estado</th><th>Observaciones</th><th>Soporte</th></tr>
+            <tr><th>N°</th><th>Fecha</th><th>Valor</th><th>Estado</th><th>Actividades cobradas</th><th>Observaciones</th><th>Soporte</th>{% if contrato.activo %}<th></th>{% endif %}</tr>
             </thead>
             <tbody>
             {% for c in cortes %}
@@ -132,14 +149,45 @@
                     <span class="tag {{ COLOR_ESTADO[c.estado.value] }}">{{ c.estado.value }}</span>
                     {% endif %}
                 </td>
+                <td>
+                    {% for a in c.actividades %}<span class="tag is-light mb-1">{{ a.nombre_actividad }}</span> {% else %}—{% endfor %}
+                </td>
                 <td>{{ c.observaciones or '—' }}</td>
                 <td>
                     {% if c.soporte_path %}
-                    <a href="{{ c.soporte_path }}" target="_blank">
-                        <span class="icon"><i class="mdi mdi-paperclip"></i></span>Ver
+                    <a href="{{ c.soporte_path }}" target="_blank" rel="noopener" title="Abrir soporte">
+                        {% if c.soporte_path | es_imagen %}
+                        <img class="soporte-miniatura" src="{{ c.soporte_path }}" alt="Soporte del corte {{ c.numero_corte }}">
+                        {% else %}
+                        <span class="icon"><i class="mdi mdi-file-pdf-box mdi-24px has-text-danger"></i></span>Ver PDF
+                        {% endif %}
                     </a>
+                    {% elif contrato.activo %}
+                    <form method="post" enctype="multipart/form-data"
+                          action="/contratos/{{ contrato.id }}/cortes/{{ c.id }}/soporte">
+                        <div class="file is-small">
+                            <label class="file-label">
+                                <input class="file-input" type="file" name="soporte" accept=".jpg,.jpeg,.png,.pdf"
+                                       onchange="this.form.submit()">
+                                <span class="file-cta"><span class="file-icon"><i class="mdi mdi-upload"></i></span>
+                                <span class="file-label">Subir</span></span>
+                            </label>
+                        </div>
+                    </form>
                     {% else %}—{% endif %}
                 </td>
+                {% if contrato.activo %}
+                <td>
+                    {% if c.estado.value != 'aprobado' %}
+                    <form method="post" action="/contratos/{{ contrato.id }}/cortes/{{ c.id }}/desactivar"
+                          onsubmit="return confirm('¿Desactivar este corte?');">
+                        <button class="button is-small is-danger is-light" type="submit" title="Desactivar">
+                            <span class="icon"><i class="mdi mdi-archive"></i></span>
+                        </button>
+                    </form>
+                    {% endif %}
+                </td>
+                {% endif %}
             </tr>
             {% endfor %}
             </tbody>
@@ -153,6 +201,9 @@
 <div class="buttons">
     <a href="/contratos" class="button is-light">
         <span class="icon"><i class="mdi mdi-arrow-left"></i></span><span>Volver</span>
+    </a>
+    <a href="/contratos/{{ contrato.id }}/editar" class="button is-link is-outlined">
+        <span class="icon"><i class="mdi mdi-pencil"></i></span><span>Editar contrato</span>
     </a>
     {% if contrato.activo %}
     <form method="post" action="/contratos/{{ contrato.id }}/desactivar"

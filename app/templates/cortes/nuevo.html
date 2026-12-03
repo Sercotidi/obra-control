@@ -7,24 +7,26 @@
         Contrato {{ contrato.numero_contrato }} · Valor {{ contrato.valor_contrato | pesos }}
     </p>
 
-    {% if error %}
-    <div class="notification is-danger is-light">{{ error }}</div>
-    {% endif %}
+    {% include 'includes/errores.html' %}
 
-    <form method="post" enctype="multipart/form-data" action="/contratos/{{ contrato.id }}/cortes/nuevo">
+    <form method="post" class="validar" enctype="multipart/form-data" action="/contratos/{{ contrato.id }}/cortes/nuevo">
         <div class="columns is-multiline">
             <div class="column is-one-third">
-                <label class="label">Número de corte</label>
-                <input class="input" type="number" min="1" name="numero_corte" value="{{ datos.numero_corte or '' }}" required>
+                <label class="label" for="numero_corte">Número de corte</label>
+                <input class="input" type="number" min="1" step="1" id="numero_corte" name="numero_corte"
+                       value="{{ datos.numero_corte or siguiente }}" required>
+                <p class="help is-danger"></p>
             </div>
             <div class="column is-one-third">
-                <label class="label">Fecha del corte</label>
-                <input class="input" type="date" name="fecha_corte" value="{{ datos.fecha_corte or '' }}" required>
+                <label class="label" for="fecha_corte">Fecha del corte</label>
+                <input class="input" type="date" id="fecha_corte" name="fecha_corte" min="{{ contrato.fecha_inicio }}"
+                       value="{{ datos.fecha_corte or '' }}" required>
+                <p class="help is-danger"></p>
             </div>
             <div class="column is-one-third">
-                <label class="label">Estado</label>
+                <label class="label" for="estado">Estado</label>
                 <div class="select is-fullwidth">
-                    <select name="estado">
+                    <select id="estado" name="estado">
                         {% for estado in estados %}
                         <option value="{{ estado.value }}" {% if datos.estado == estado %}selected{% endif %}>{{ estado.value }}</option>
                         {% endfor %}
@@ -32,15 +34,36 @@
                 </div>
             </div>
             <div class="column is-full">
-                <label class="label">Valor bruto (COP)</label>
+                <label class="label" for="valor_bruto">Valor bruto (COP)</label>
                 <div class="control has-icons-left">
-                    <input class="input" type="number" min="1" name="valor_bruto" value="{{ datos.valor_bruto or '' }}" required>
+                    <input class="input" type="number" min="1" step="1" max="{{ contrato.valor_contrato }}" id="valor_bruto"
+                           name="valor_bruto" value="{{ datos.valor_bruto or '' }}" required>
                     <span class="icon is-left"><i class="mdi mdi-currency-usd"></i></span>
                 </div>
+                <p class="help">Entre todos los cortes no se puede superar el valor del contrato</p>
+                <p class="help is-danger"></p>
             </div>
             <div class="column is-full">
-                <label class="label">Observaciones</label>
-                <textarea class="textarea" name="observaciones" maxlength="300" rows="2">{{ datos.observaciones or '' }}</textarea>
+                <label class="label">Actividades que se cobran en este corte</label>
+                {% if actividades %}
+                <div class="columns is-multiline is-gapless">
+                    {% for a in actividades %}
+                    <div class="column is-half">
+                        <label class="checkbox">
+                            <input type="checkbox" name="actividades_ids" value="{{ a.id }}"
+                                   {% if a.id in (datos.actividades_ids or []) %}checked{% endif %}>
+                            {{ a.nombre_actividad }} <span class="has-text-grey">({{ a.cantidad_ejecutada | numero }} {{ a.unidad_medida }} ejecutados)</span>
+                        </label>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="has-text-grey">El contrato todavía no tiene actividades.</p>
+                {% endif %}
+            </div>
+            <div class="column is-full">
+                <label class="label" for="observaciones">Observaciones</label>
+                <textarea class="textarea" id="observaciones" name="observaciones" maxlength="300" rows="2">{{ datos.observaciones or '' }}</textarea>
             </div>
             <div class="column is-full">
                 <label class="label">Soporte (opcional)</label>
@@ -54,7 +77,11 @@
                         <span class="file-name" id="nombre-archivo">Ningún archivo seleccionado</span>
                     </label>
                 </div>
-                <p class="help">Acta o foto del corte en JPG, PNG o PDF</p>
+                <p class="help">Acta o foto del corte en JPG, PNG o PDF (máximo 5 MB)</p>
+                <p class="help is-danger" id="error-archivo"></p>
+                <figure class="image mt-3 is-hidden" id="vista-previa" style="max-width: 260px;">
+                    <img alt="Vista previa del soporte">
+                </figure>
             </div>
         </div>
 

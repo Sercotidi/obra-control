@@ -1,0 +1,192 @@
+{% extends 'base.html' %}
+{% set t = reporte.totales %}
+{% block title %}Reportes{% endblock %}
+{% block content %}
+<div class="level">
+    <div class="level-left"><h1 class="title">Reportes y estadísticas</h1></div>
+    <div class="level-right"><p class="has-text-grey">Calculado con los registros activos</p></div>
+</div>
+
+<div class="columns is-multiline">
+    <div class="column is-3-desktop is-6-tablet">
+        <div class="box has-text-centered"><p class="heading">Valor contratado</p><p class="title is-4">{{ t.contratado | pesos }}</p>
+            <p class="is-size-7 has-text-grey">{{ t.contratos }} contratos activos</p></div>
+    </div>
+    <div class="column is-3-desktop is-6-tablet">
+        <div class="box has-text-centered"><p class="heading">Valor ejecutado</p><p class="title is-4">{{ t.ejecutado | pesos }}</p>
+            <p class="is-size-7 has-text-grey">{{ t.avance_obra }}% del total contratado</p></div>
+    </div>
+    <div class="column is-3-desktop is-6-tablet">
+        <div class="box has-text-centered"><p class="heading">Cobrado (cortes aprobados)</p><p class="title is-4">{{ t.aprobado | pesos }}</p>
+            <p class="is-size-7 has-text-grey">{{ t.avance_cobro }}% del total contratado</p></div>
+    </div>
+    <div class="column is-3-desktop is-6-tablet">
+        <div class="box has-text-centered"><p class="heading">Ejecutado sin cobrar</p><p class="title is-4">{{ t.pendiente_cobro | pesos }}</p>
+            <p class="is-size-7 has-text-grey">{{ reporte.cortes_por_estado.presentado.cantidad }} cortes por aprobar</p></div>
+    </div>
+</div>
+
+{% if not reporte.por_contrato %}
+<div class="notification is-light">Todavía no hay datos para graficar. <a href="/contratos/nuevo">Registra un contrato</a>.</div>
+{% else %}
+<div class="columns">
+    <div class="column is-8">
+        <div class="box">
+            <h2 class="title is-5">Avance por contrato</h2>
+            <div class="grafica"><canvas id="grafica-contratos" aria-label="Valor contratado, ejecutado y cobrado por contrato" role="img"></canvas></div>
+        </div>
+    </div>
+    <div class="column is-4">
+        <div class="box">
+            <h2 class="title is-5">Cortes por estado</h2>
+            <div class="grafica"><canvas id="grafica-estados" aria-label="Cantidad de cortes por estado" role="img"></canvas></div>
+        </div>
+    </div>
+</div>
+
+<div class="columns">
+    <div class="column is-6">
+        <div class="box">
+            <h2 class="title is-5">Cobro aprobado por mes</h2>
+            <div class="grafica"><canvas id="grafica-meses" aria-label="Valor aprobado por mes" role="img"></canvas></div>
+        </div>
+    </div>
+    <div class="column is-6">
+        <div class="box">
+            <h2 class="title is-5">Contratistas</h2>
+            <div class="table-container">
+                <table class="table is-fullwidth is-striped">
+                    <thead><tr><th>Contratista</th><th>Contratos</th><th class="has-text-right">Valor</th></tr></thead>
+                    <tbody>
+                    {% for c in reporte.contratistas %}
+                    <tr><td>{{ c.nombre }}</td><td>{{ c.contratos }}</td><td class="has-text-right">{{ c.valor | pesos }}</td></tr>
+                    {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="box">
+    <h2 class="title is-5">Hallazgos: precios pactados vs. precios de referencia</h2>
+    <p class="mb-3 has-text-grey">
+        Se compara el precio unitario de cada actividad con el dataset <code>data/precios_referencia.csv</code>.
+        Se marca alerta cuando el precio supera la referencia en más de {{ reporte.tolerancia }}%.
+        {% if t.alertas_precio %}
+        <strong class="has-text-danger">{{ t.alertas_precio }} actividades con alerta · posible sobrecosto {{ t.posible_sobrecosto | pesos }}</strong>
+        {% endif %}
+    </p>
+    {% if reporte.hallazgos %}
+    <div class="table-container">
+        <table class="table is-fullwidth is-hoverable">
+            <thead>
+            <tr><th>Actividad</th><th>Contrato</th><th class="has-text-right">Pactado</th>
+                <th class="has-text-right">Referencia</th><th class="has-text-right">Diferencia</th><th></th></tr>
+            </thead>
+            <tbody>
+            {% for h in reporte.hallazgos %}
+            <tr>
+                <td>{{ h.actividad }} <span class="has-text-grey">({{ h.unidad }})</span></td>
+                <td><a href="/contratos/{{ h.contrato_id }}">{{ h.contrato }}</a></td>
+                <td class="has-text-right">{{ h.precio_pactado | pesos }}</td>
+                <td class="has-text-right">{{ h.precio_referencia | pesos }}</td>
+                <td class="has-text-right">{{ '+' if h.diferencia > 0 else '' }}{{ h.diferencia }}%</td>
+                <td>{% if h.alerta %}<span class="tag is-danger is-light">Revisar</span>{% else %}<span class="tag is-success is-light">OK</span>{% endif %}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <p class="has-text-grey">Ninguna actividad coincide con el dataset de referencia.</p>
+    {% endif %}
+</div>
+
+<div class="box">
+    <h2 class="title is-5">Detalle por contrato</h2>
+    <div class="table-container">
+        <table class="table is-fullwidth is-hoverable">
+            <thead>
+            <tr><th>Contrato</th><th>Obra</th><th class="has-text-right">Valor</th><th class="has-text-right">Ejecutado</th>
+                <th class="has-text-right">Cobrado</th><th style="min-width: 160px;">Avance obra / cobro</th></tr>
+            </thead>
+            <tbody>
+            {% for f in reporte.por_contrato %}
+            <tr>
+                <td><a href="/contratos/{{ f.id }}">{{ f.numero }}</a></td>
+                <td>{{ f.obra }}</td>
+                <td class="has-text-right">{{ f.valor | pesos }}</td>
+                <td class="has-text-right">{{ f.ejecutado | pesos }}</td>
+                <td class="has-text-right">{{ f.aprobado | pesos }}</td>
+                <td>
+                    <progress class="progress is-link is-small mb-1" value="{{ f.avance_obra }}" max="100">{{ f.avance_obra }}%</progress>
+                    <progress class="progress is-success is-small mb-0" value="{{ f.avance_cobro }}" max="100">{{ f.avance_cobro }}%</progress>
+                    <span class="is-size-7 has-text-grey">{{ f.avance_obra }}% / {{ f.avance_cobro }}%</span>
+                </td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endif %}
+<p class="is-size-7 has-text-grey">Estos datos también están en la API: <a href="/api/reportes/resumen">/api/reportes/resumen</a></p>
+{% endblock %}
+
+{% block scripts %}
+{% if reporte.por_contrato %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+    const reporte = {{ reporte | tojson }};
+    const pesos = v => '$ ' + Math.round(v).toLocaleString('es-CO');
+    const millones = v => '$ ' + (v / 1e6).toLocaleString('es-CO') + ' M';
+    Chart.defaults.font.family = 'Inter, sans-serif';
+    Chart.defaults.maintainAspectRatio = false;
+
+    new Chart(document.getElementById('grafica-contratos'), {
+        type: 'bar',
+        data: {
+            labels: reporte.por_contrato.map(c => c.numero),
+            datasets: [
+                {label: 'Contratado', data: reporte.por_contrato.map(c => c.valor), backgroundColor: '#1f3864'},
+                {label: 'Ejecutado', data: reporte.por_contrato.map(c => c.ejecutado), backgroundColor: '#3b7dd8'},
+                {label: 'Cobrado', data: reporte.por_contrato.map(c => c.aprobado), backgroundColor: '#48c78e'},
+            ],
+        },
+        options: {
+            scales: {y: {ticks: {callback: millones}}},
+            plugins: {tooltip: {callbacks: {label: c => `${c.dataset.label}: ${pesos(c.raw)}`}}},
+        },
+    });
+
+    const estados = reporte.cortes_por_estado;
+    const nombresEstados = ['presentado', 'aprobado', 'rechazado'];
+    const coloresEstado = {presentado: '#ffd975', aprobado: '#48c78e', rechazado: '#f14668'};
+    new Chart(document.getElementById('grafica-estados'), {
+        type: 'doughnut',
+        data: {
+            labels: nombresEstados,
+            datasets: [{data: nombresEstados.map(e => estados[e].cantidad),
+                        backgroundColor: nombresEstados.map(e => coloresEstado[e])}],
+        },
+        options: {plugins: {legend: {position: 'bottom'}, tooltip: {callbacks: {
+            label: c => `${c.label}: ${c.raw} cortes (${pesos(estados[c.label].valor)})`}}}},
+    });
+
+    const meses = reporte.aprobado_por_mes;
+    new Chart(document.getElementById('grafica-meses'), {
+        type: 'line',
+        data: {
+            labels: Object.keys(meses),
+            datasets: [{label: 'Aprobado', data: Object.values(meses), borderColor: '#48c78e',
+                        backgroundColor: 'rgba(72,199,142,.2)', fill: true, tension: .3}],
+        },
+        options: {
+            scales: {y: {beginAtZero: true, ticks: {callback: millones}}},
+            plugins: {legend: {display: false}, tooltip: {callbacks: {label: c => pesos(c.raw)}}},
+        },
+    });
+</script>
+{% endif %}
+{% endblock %}

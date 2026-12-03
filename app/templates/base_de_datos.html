@@ -1,0 +1,33 @@
+{% extends 'base.html' %}
+{% block title %}Base de datos{% endblock %}
+{% block content %}
+<div class="level">
+    <div class="level-left">
+        <div>
+            <h1 class="title">Base de datos</h1>
+            <p class="subtitle is-6">Motor: <strong>{{ motor }}</strong> · Se actualiza sola cada 10 segundos.
+                Las filas tachadas están inactivas (histórico).</p>
+        </div>
+    </div>
+</div>
+{% for t in tablas %}
+<div class="box">
+    <h2 class="title is-5">{{ t.titulo }} ({{ t.filas | length }} registros)</h2>
+    <div class="table-container">
+        <table class="table is-fullwidth is-striped is-narrow is-size-7">
+            <thead><tr>{% for c in t.columnas %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+            <tbody>
+            {% for fila in t.filas %}
+            <tr {% if fila.get('activo', True) is false %}class="has-text-grey-light" style="text-decoration: line-through;"{% endif %}>
+                {% for c in t.columnas %}<td>{{ fila[c] }}</td>{% endfor %}
+            </tr>
+            {% else %}
+            <tr><td colspan="{{ t.columnas | length }}" class="has-text-grey">Sin datos todavía</td></tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endfor %}
+{% endblock %}
+{% block scripts %}<script>setTimeout(() => location.reload(), 10000);</script>{% endblock %}

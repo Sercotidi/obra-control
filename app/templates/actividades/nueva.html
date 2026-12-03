@@ -1,27 +1,29 @@
 {% extends 'base.html' %}
-{% block title %}Nueva actividad{% endblock %}
+{% set editando = actividad is defined %}
+{% block title %}{{ 'Editar actividad' if editando else 'Nueva actividad' }}{% endblock %}
 {% block content %}
 <div class="box" style="max-width: 750px; margin: auto;">
-    <h1 class="title is-4 has-text-centered">Agregar actividad</h1>
+    <h1 class="title is-4 has-text-centered">{{ 'Editar actividad' if editando else 'Agregar actividad' }}</h1>
     <p class="subtitle is-6 has-text-centered">Contrato {{ contrato.numero_contrato }} · {{ contrato.nombre_obra }}</p>
 
-    {% if error %}
-    <div class="notification is-danger is-light">{{ error }}</div>
-    {% endif %}
+    {% include 'includes/errores.html' %}
 
-    <form method="post" action="/contratos/{{ contrato.id }}/actividades/nueva">
+    <form method="post" class="validar"
+          action="{{ '/contratos/%d/actividades/%d/editar' % (contrato.id, actividad.id) if editando else '/contratos/%d/actividades/nueva' % contrato.id }}">
         <div class="columns is-multiline">
             <div class="column is-two-thirds">
-                <label class="label">Nombre de la actividad</label>
+                <label class="label" for="nombre_actividad">Nombre de la actividad</label>
                 <div class="control has-icons-left">
-                    <input class="input" type="text" name="nombre_actividad" value="{{ datos.nombre_actividad or '' }}" required>
+                    <input class="input" type="text" id="nombre_actividad" name="nombre_actividad" minlength="2" maxlength="80"
+                           placeholder="Muro en bloque N.º 5" value="{{ datos.nombre_actividad or '' }}" required>
                     <span class="icon is-left"><i class="mdi mdi-wall"></i></span>
                 </div>
+                <p class="help is-danger"></p>
             </div>
             <div class="column is-one-third">
-                <label class="label">Unidad</label>
+                <label class="label" for="unidad_medida">Unidad</label>
                 <div class="select is-fullwidth">
-                    <select name="unidad_medida" required>
+                    <select id="unidad_medida" name="unidad_medida" required>
                         {% for unidad in unidades %}
                         <option value="{{ unidad }}" {% if datos.unidad_medida == unidad %}selected{% endif %}>{{ unidad }}</option>
                         {% endfor %}
@@ -29,27 +31,54 @@
                 </div>
             </div>
             <div class="column is-one-third">
-                <label class="label">Cantidad contratada</label>
-                <input class="input" type="number" step="0.01" min="0.01" name="cantidad_contratada" value="{{ datos.cantidad_contratada or '' }}" required>
+                <label class="label" for="cantidad_contratada">Cantidad contratada</label>
+                <input class="input" type="number" step="0.01" min="0.01" id="cantidad_contratada" name="cantidad_contratada"
+                       value="{{ datos.cantidad_contratada or '' }}" required>
+                <p class="help is-danger"></p>
             </div>
             <div class="column is-one-third">
-                <label class="label">Cantidad ejecutada</label>
-                <input class="input" type="number" step="0.01" min="0" name="cantidad_ejecutada" value="{{ datos.cantidad_ejecutada or 0 }}">
+                <label class="label" for="cantidad_ejecutada">Cantidad ejecutada</label>
+                <input class="input" type="number" step="0.01" min="0" id="cantidad_ejecutada" name="cantidad_ejecutada"
+                       value="{{ datos.cantidad_ejecutada or 0 }}"
+                       data-max-campo="cantidad_contratada" data-mensaje="No puede superar la cantidad contratada">
                 <p class="help">No puede superar lo contratado</p>
+                <p class="help is-danger"></p>
             </div>
             <div class="column is-one-third">
-                <label class="label">Precio unitario (COP)</label>
-                <input class="input" type="number" min="1" name="precio_unitario" value="{{ datos.precio_unitario or '' }}" required>
+                <label class="label" for="precio_unitario">Precio unitario (COP)</label>
+                <input class="input" type="number" min="1" step="1" id="precio_unitario" name="precio_unitario"
+                       value="{{ datos.precio_unitario or '' }}" required>
+                <p class="help is-danger"></p>
+            </div>
+            <div class="column is-full">
+                <p class="has-text-grey">
+                    Valor de la actividad: <strong id="valor-total">—</strong> ·
+                    Valor del contrato: <strong>{{ contrato.valor_contrato | pesos }}</strong>
+                </p>
             </div>
         </div>
 
         <div class="buttons is-centered mt-4">
             <button class="button is-warning" type="submit">
                 <span class="icon"><i class="mdi mdi-content-save"></i></span>
-                <span>Guardar actividad</span>
+                <span>{{ 'Guardar cambios' if editando else 'Guardar actividad' }}</span>
             </button>
             <a class="button is-light" href="/contratos/{{ contrato.id }}">Cancelar</a>
         </div>
     </form>
 </div>
+
+<script>
+    // Muestra el valor total (cantidad x precio) mientras se escribe
+    const cantidad = document.getElementById('cantidad_contratada');
+    const precio = document.getElementById('precio_unitario');
+    const total = document.getElementById('valor-total');
+    function calcular() {
+        const valor = (parseFloat(cantidad.value) || 0) * (parseInt(precio.value) || 0);
+        total.textContent = valor ? '$ ' + Math.round(valor).toLocaleString('es-CO') : '—';
+    }
+    cantidad.addEventListener('input', calcular);
+    precio.addEventListener('input', calcular);
+    calcular();
+</script>
 {% endblock %}

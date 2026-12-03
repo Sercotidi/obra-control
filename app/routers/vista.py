@@ -1,38 +1,43 @@
-from html import escape
+from datetime import datetime
+from enum import Enum
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse
 from sqlmodel import Session, select
 
-from app.database import get_session
-from app.models import Actividad, Contrato, Corte
+from app.database import get_session, nombre_motor
+from app.models import Actividad, Contrato, Corte, CorteActividad
+from app.routers.web import fecha_hora, templates
 
 router = APIRouter(tags=["Ver base de datos"])
 
 
-def tabla(titulo: str, modelo, session: Session) -> str:
-    columnas = ["id"] + [c for c in modelo.model_fields.keys() if c != "id"]
-    filas = session.exec(select(modelo)).all()
-    html = f"<h2>{titulo} ({len(filas)} registros)</h2><table><tr>"
-    html += "".join(f"<th>{c}</th>" for c in columnas) + "</tr>"
-    for fila in filas:
-        clase = "" if fila.activo else ' class="inactivo"'
-        html += f"<tr{clase}>" + "".join(f"<td>{escape(str(getattr(fila, c)))}</td>" for c in columnas) + "</tr>"
-    if not filas:
-        html += f'<tr><td colspan="{len(columnas)}">Sin datos todavía</td></tr>'
-    return html + "</table>"
+def mostrar(valor):
+    """Valor legible para la tabla (sin 'None' ni 'EstadoCorte.aprobado')."""
+    if valor is None:
+        return "—"
+    if isinstance(valor, Enum):
+        return valor.value
+    if isinstance(valor, datetime):
+        return fecha_hora(valor)
+    return valor
 
 
-@router.get("/base-de-datos", response_class=HTMLResponse)
-def ver_base_de_datos(session: Session = Depends(get_session)):
-    estilo = """<style>
-      body{font-family:Arial;margin:24px} table{border-collapse:collapse;margin-bottom:20px}
-      th,td{border:1px solid #999;padding:6px 10px} th{background:#1f3864;color:white}
-      .inactivo{background:#eee;color:#888;text-decoration:line-through}
-    </style>"""
-    cuerpo = ("<h1>Base de datos: control.db</h1>"
-              "<p>Se actualiza sola cada 5 segundos. Las filas tachadas están inactivas (histórico).</p>"
-              + tabla("Tabla contrato", Contrato, session)
-              + tabla("Tabla actividad", Actividad, session)
-              + tabla("Tabla corte", Corte, session))
-    return f'<html><head><meta charset="utf-8"><meta http-equiv="refresh" content="5">{estilo}</head><body>{cuerpo}</body></html>'
+def tabla(titulo: str, modelo, session: Session) -> dict:
+    columnas = list(modelo.model_fields.keys())
+    if "id" in columnas:
+        columnas = ["id"] + [c for c in columnas if c != "id"]
+    consulta = select(modelo).order_by(*[getattr(modelo, c) for c in columnas[:2]])
+    filas = [{c: mostrar(getattr(fila, c)) for c in columnas} for fila in session.exec(consulta).all()]
+    return {"titulo": titulo, "columnas": columnas, "filas": filas}
+
+
+@router.get("/base-de-datos", response_class=HTMLResponse, include_in_schema=False)
+def ver_base_de_datos(request: Request, session: Session = Depends(get_session)):
+    tablas = [
+        tabla("Tabla contrato", Contrato, session),
+        tabla("Tabla actividad", Actividad, session),
+        tabla("Tabla corte", Corte, session),
+        tabla("Tabla corte_actividad (relación N:M)", CorteActividad, session),
+    ]
+    return templates.TemplateResponse(request, "base_de_datos.html", {"tablas": tablas, "motor": nombre_motor()})

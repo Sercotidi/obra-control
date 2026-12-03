@@ -1,0 +1,10 @@
+{% if errores %}
+<div class="notification is-danger is-light">
+    <p class="has-text-weight-semibold mb-1">
+        <span class="icon"><i class="mdi mdi-alert-circle"></i></span>No se pudo guardar, revisa lo siguiente:
+    </p>
+    <ul class="ml-5" style="list-style: disc;">
+        {% for e in errores %}<li>{{ e }}</li>{% endfor %}
+    </ul>
+</div>
+{% endif %}

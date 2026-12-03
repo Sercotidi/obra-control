@@ -40,6 +40,8 @@
         .table th { color: #1f3864; }
         .progress { border-radius: 999px; height: .8rem; }
         .footer { background: #fff; border-top: 1px solid #e6e9f0; padding: 1.5rem; }
+        .soporte-miniatura { width: 64px; height: 64px; object-fit: cover; border-radius: 8px; border: 1px solid #e6e9f0; }
+        .grafica { position: relative; height: 300px; }
     </style>
     <title>{% block title %}ObraControl{% endblock %}</title>
 </head>
@@ -63,14 +65,90 @@
             });
         });
 
+        // Soporte del corte: muestra el nombre, valida tipo y tamaño, y muestra la vista previa si es imagen
         const archivo = document.getElementById('soporte');
         const nombre = document.getElementById('nombre-archivo');
         if (archivo && nombre) {
+            const errorArchivo = document.getElementById('error-archivo');
+            const vista = document.getElementById('vista-previa');
             archivo.addEventListener('change', () => {
-                nombre.textContent = archivo.files.length ? archivo.files[0].name : 'Ningún archivo seleccionado';
+                const elegido = archivo.files[0];
+                nombre.textContent = elegido ? elegido.name : 'Ningún archivo seleccionado';
+                let mensaje = '';
+                if (elegido && !/\.(jpe?g|png|pdf)$/i.test(elegido.name)) mensaje = 'Solo se permiten archivos JPG, PNG o PDF';
+                else if (elegido && elegido.size > 5 * 1024 * 1024) mensaje = 'El archivo supera el tamaño máximo de 5 MB';
+                archivo.setCustomValidity(mensaje);
+                if (errorArchivo) errorArchivo.textContent = mensaje;
+                if (vista) {
+                    const esImagen = elegido && !mensaje && /^image\//.test(elegido.type);
+                    vista.classList.toggle('is-hidden', !esImagen);
+                    if (esImagen) vista.querySelector('img').src = URL.createObjectURL(elegido);
+                }
             });
         }
+
+        // Validación en el navegador de los formularios con clase "validar".
+        // El servidor vuelve a validar todo; esto solo da retroalimentación inmediata.
+        function mensajeDe(campo) {
+            const v = campo.validity;
+            if (v.customError) return campo.validationMessage;
+            if (v.valueMissing) return 'Este campo es obligatorio';
+            if (v.tooShort) return `Debe tener al menos ${campo.minLength} caracteres`;
+            if (v.tooLong) return `No puede tener más de ${campo.maxLength} caracteres`;
+            if (v.rangeUnderflow) return `Debe ser mayor o igual a ${campo.min}`;
+            if (v.rangeOverflow) return `No puede ser mayor que ${Number(campo.max).toLocaleString('es-CO')}`;
+            if (v.stepMismatch) return 'Escribe un número válido (sin decimales de más)';
+            if (v.badInput || v.typeMismatch) return 'El valor no es válido';
+            return '';
+        }
+
+        function revisarRelaciones(campo) {
+            // data-min-campo: el valor no puede ser menor que otro campo (ej. fecha fin >= fecha inicio)
+            // data-max-campo: el valor no puede ser mayor que otro campo (ej. ejecutado <= contratado)
+            const form = campo.form;
+            let malo = false;
+            if (campo.dataset.minCampo && campo.value) {
+                const otro = form.elements[campo.dataset.minCampo].value;
+                malo = otro && (campo.type === 'date' ? campo.value < otro : Number(campo.value) < Number(otro));
+            }
+            if (campo.dataset.maxCampo && campo.value) {
+                const otro = form.elements[campo.dataset.maxCampo].value;
+                malo = otro !== '' && Number(campo.value) > Number(otro);
+            }
+            campo.setCustomValidity(malo ? campo.dataset.mensaje : '');
+        }
+
+        function pintar(campo) {
+            const ayuda = campo.closest('.column')?.querySelector('.help.is-danger');
+            const mensaje = campo.validity.valid ? '' : mensajeDe(campo);  // validity no dispara eventos
+            campo.classList.toggle('is-danger', !!mensaje);
+            if (ayuda && campo.id !== 'soporte') ayuda.textContent = mensaje;
+        }
+
+        document.querySelectorAll('form.validar').forEach(form => {
+            const campos = [...form.querySelectorAll('input, textarea, select')];
+            const relacionados = campos.filter(c => c.dataset.minCampo || c.dataset.maxCampo);
+            campos.forEach(campo => {
+                campo.addEventListener('input', () => {
+                    relacionados.forEach(revisarRelaciones);
+                    if (campo.classList.contains('is-danger')) pintar(campo);
+                    relacionados.forEach(r => r.value && pintar(r));
+                });
+                campo.addEventListener('blur', () => { relacionados.forEach(revisarRelaciones); pintar(campo); });
+                campo.addEventListener('invalid', () => pintar(campo));
+            });
+            form.addEventListener('submit', evento => {
+                relacionados.forEach(revisarRelaciones);
+                campos.forEach(pintar);
+                if (!form.checkValidity()) {
+                    evento.preventDefault();
+                    form.querySelector('.is-danger')?.focus();
+                }
+            });
+            form.noValidate = true;  // los mensajes se muestran debajo de cada campo
+        });
     });
 </script>
+{% block scripts %}{% endblock %}
 </body>
 </html>

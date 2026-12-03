@@ -4,17 +4,29 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session, select
 
 from app.database import get_session, obtener_o_404
-from app.models import Contrato, ContratoBase, Corte, ahora
+from app.models import Actividad, Contrato, ContratoBase, Corte, ahora
+from app.utils.terminos import EstadoCorte
 
 router = APIRouter(prefix="/api/contratos", tags=["Contratos"])
 
 
 def revisar_datos(datos: ContratoBase, session: Session, id_actual: Optional[int] = None):
+    """Reglas de negocio de un contrato (se usan igual en la API y en la web)."""
     if datos.fecha_fin < datos.fecha_inicio:
         raise HTTPException(status_code=422, detail="fecha_fin no puede ser anterior a fecha_inicio")
     repetido = session.exec(select(Contrato).where(Contrato.numero_contrato == datos.numero_contrato)).all()
     if any(c.id != id_actual for c in repetido):
         raise HTTPException(status_code=409, detail=f"Ya existe el contrato {datos.numero_contrato}")
+    if id_actual is not None:
+        # Regla: al editar, el valor del contrato no puede quedar por debajo de lo ya pactado o cobrado
+        actividades = session.exec(select(Actividad).where(Actividad.contrato_id == id_actual,
+                                                           Actividad.activo == True)).all()  # noqa: E712
+        cortes = session.exec(select(Corte).where(Corte.contrato_id == id_actual, Corte.activo == True,  # noqa: E712
+                                                  Corte.estado != EstadoCorte.rechazado)).all()
+        if datos.valor_contrato < sum(a.valor_contratado for a in actividades):
+            raise HTTPException(status_code=409, detail="El valor del contrato no puede ser menor que el valor de sus actividades")
+        if datos.valor_contrato < sum(c.valor_bruto for c in cortes):
+            raise HTTPException(status_code=409, detail="El valor del contrato no puede ser menor que lo cobrado en cortes")
 
 
 @router.post("", response_model=Contrato, status_code=201)
