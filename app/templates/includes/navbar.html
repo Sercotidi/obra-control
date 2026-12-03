@@ -16,6 +16,7 @@
         <div class="navbar-start">
             <a class="navbar-item" href="/">Inicio</a>
             <a class="navbar-item" href="/contratos">Contratos</a>
+            <a class="navbar-item" href="/reportes">Reportes</a>
             <a class="navbar-item" href="/base-de-datos">Base de datos</a>
             <a class="navbar-item" href="/docs">API</a>
         </div>
@@ -24,7 +25,7 @@
             <div class="navbar-item">
                 <form class="field has-addons" action="/contratos/buscar" method="get">
                     <p class="control">
-                        <input class="input" type="text" name="q" placeholder="N° de contrato" required>
+                        <input class="input" type="search" name="q" placeholder="Contrato, obra, contratista…" aria-label="Buscar" required>
                     </p>
                     <p class="control">
                         <button type="submit" class="button is-info">

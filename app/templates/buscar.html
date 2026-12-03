@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+{% block title %}Buscar: {{ q }}{% endblock %}
+{% block content %}
+<div class="box">
+    <form method="get" action="/contratos/buscar" class="columns is-vcentered">
+        <div class="column">
+            <div class="control has-icons-left">
+                <input class="input is-medium" type="search" name="q" value="{{ q }}" required
+                       placeholder="Número de contrato, obra, cliente, contratista o actividad">
+                <span class="icon is-left"><i class="mdi mdi-magnify"></i></span>
+            </div>
+        </div>
+        <div class="column is-narrow">
+            <div class="select is-medium">
+                <select name="ver" aria-label="Filtrar contratos">
+                    <option value="todos" {% if ver == 'todos' %}selected{% endif %}>Todos los contratos</option>
+                    <option value="activos" {% if ver == 'activos' %}selected{% endif %}>Solo activos</option>
+                </select>
+            </div>
+        </div>
+        <div class="column is-narrow">
+            <button class="button is-info is-medium" type="submit">Buscar</button>
+        </div>
+    </form>
+</div>
+
+{% if not q %}
+<p class="has-text-grey">Escribe algo para buscar.</p>
+{% elif not contratos and not actividades %}
+<div class="notification is-warning is-light">
+    <span class="icon"><i class="mdi mdi-alert"></i></span>
+    No encontramos resultados para <strong>“{{ q }}”</strong>. Prueba con otra palabra.
+</div>
+{% else %}
+<h2 class="title is-5">Contratos ({{ contratos | length }})</h2>
+{% if contratos %}
+<div class="columns is-multiline">
+    {% for contrato in contratos %}{% include 'includes/contrato_card.html' %}{% endfor %}
+</div>
+{% else %}
+<p class="has-text-grey mb-5">Ningún contrato coincide.</p>
+{% endif %}
+
+<h2 class="title is-5 mt-5">Actividades ({{ actividades | length }})</h2>
+{% if actividades %}
+<div class="table-container box">
+    <table class="table is-fullwidth is-hoverable">
+        <thead><tr><th>Actividad</th><th>Contrato</th><th>Obra</th><th>Ejecutado</th></tr></thead>
+        <tbody>
+        {% for a in actividades %}
+        <tr>
+            <td>{{ a.nombre_actividad }}</td>
+            <td><a href="/contratos/{{ a.contrato.id }}">{{ a.contrato.numero_contrato }}</a></td>
+            <td>{{ a.contrato.nombre_obra }}</td>
+            <td>{{ a.cantidad_ejecutada | numero }} / {{ a.cantidad_contratada | numero }} {{ a.unidad_medida }}</td>
+        </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+<p class="has-text-grey">Ninguna actividad coincide.</p>
+{% endif %}
+{% endif %}
+{% endblock %}

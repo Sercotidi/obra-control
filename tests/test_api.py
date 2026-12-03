@@ -11,6 +11,7 @@ CONTRATO = {"numero_contrato": "C-001", "nombre_obra": "Campus FUCS", "empresa_c
 ACTIVIDAD = {"contrato_id": 1, "nombre_actividad": "Muro", "unidad_medida": "und",
              "cantidad_contratada": 5, "precio_unitario": 1000000}
 CORTE = {"contrato_id": 1, "numero_corte": 1, "fecha_corte": "2026-03-01", "valor_bruto": 2000000}
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 20
 
 
 @pytest.fixture
@@ -138,6 +139,7 @@ def test_pagina_que_muestra_la_base_de_datos(client):
     assert r.status_code == 200
     assert "Muros Ltda" in r.text and "Tabla contrato (1 registros)" in r.text
 
+
 def test_guarda_fecha_de_creacion_y_actualizacion(client):
     r = client.post("/api/contratos", json=CONTRATO)
     assert r.json()["creado_en"] is not None and r.json()["actualizado_en"] is None
@@ -165,7 +167,7 @@ def test_crear_contrato_desde_formulario(client):
     r = client.post("/contratos/nuevo", data=CONTRATO, follow_redirects=False)
     assert r.status_code == 303 and r.headers["location"] == "/contratos/1"
     detalle = client.get("/contratos/1")
-    assert "Campus FUCS" in detalle.text and "$ 5.000.000" in detalle.text
+    assert "Campus FUCS" in detalle.text and "$\u00a05.000.000" in detalle.text
 
 
 def test_formulario_muestra_errores(client):
@@ -178,11 +180,12 @@ def test_actividad_y_corte_desde_formulario(client):
     datos_actividad = {k: v for k, v in ACTIVIDAD.items() if k != "contrato_id"}
     assert client.post("/contratos/1/actividades/nueva", data=datos_actividad, follow_redirects=False).status_code == 303
     datos_corte = {k: v for k, v in CORTE.items() if k != "contrato_id"}
-    r = client.post("/contratos/1/cortes/nuevo", data={**datos_corte, "estado": "aprobado"},
-                    files={"soporte": ("acta.png", b"imagen", "image/png")}, follow_redirects=False)
+    r = client.post("/contratos/1/cortes/nuevo", data={**datos_corte, "estado": "aprobado", "actividades_ids": [1]},
+                    files={"soporte": ("acta.png", PNG, "image/png")}, follow_redirects=False)
     assert r.status_code == 303
     detalle = client.get("/contratos/1").text
     assert "Muro" in detalle and "aprobado" in detalle and "40%" in detalle
+    assert [a["id"] for a in client.get("/api/cortes/1/actividades").json()] == [1]
 
 
 def test_buscador_y_pagina_404(client):
@@ -190,7 +193,8 @@ def test_buscador_y_pagina_404(client):
     r = client.get("/contratos/buscar", params={"q": "C-001"}, follow_redirects=False)
     assert r.headers["location"] == "/contratos/1"
     no_existe = client.get("/contratos/buscar", params={"q": "ZZZ"})
-    assert no_existe.status_code == 404 and "No encontramos" in no_existe.text
+    assert no_existe.status_code == 200 and "No encontramos resultados" in no_existe.text
+    assert client.get("/contratos/999").status_code == 404 and "No encontramos" in client.get("/contratos/999").text
     assert client.get("/api/contratos/99").json()["detail"] == "Contrato 99 no existe"
 
 
@@ -202,3 +206,99 @@ def test_desactivar_desde_la_web_respeta_reglas(client):
     client.delete("/api/cortes/1")
     client.post("/contratos/1/desactivar")
     assert client.get("/api/contratos/1").json()["activo"] is False
+
+
+def test_busqueda_parcial_por_obra_contratista_y_actividad(client):
+    client.post("/api/contratos", json=CONTRATO)
+    client.post("/api/contratos", json={**CONTRATO, "numero_contrato": "C-002", "nombre_obra": "Hospital Norte",
+                                        "nombre_contratista": "Pisos SAS"})
+    client.post("/api/actividades", json={**ACTIVIDAD, "contrato_id": 2, "nombre_actividad": "Enchape de baños"})
+    r = client.get("/contratos/buscar", params={"q": "hospital"})
+    assert r.status_code == 200 and "Hospital Norte" in r.text and "Campus FUCS" not in r.text
+    assert "Pisos SAS" in client.get("/contratos/buscar", params={"q": "pisos"}).text
+    assert "Enchape de baños" in client.get("/contratos/buscar", params={"q": "enchape"}).text
+
+
+def test_suma_de_cortes_no_supera_el_contrato(client):
+    client.post("/api/contratos", json=CONTRATO)
+    assert client.post("/api/cortes", json={**CORTE, "valor_bruto": 4000000}).status_code == 201
+    r = client.post("/api/cortes", json={**CORTE, "numero_corte": 2, "valor_bruto": 1500000})
+    assert r.status_code == 409 and "Saldo disponible: 1.000.000" in r.json()["detail"]
+    # Un corte rechazado no cuenta dentro de lo cobrado
+    assert client.post("/api/cortes", json={**CORTE, "numero_corte": 2, "valor_bruto": 1500000,
+                                            "estado": "rechazado"}).status_code == 201
+    assert client.patch("/api/cortes/2/estado", params={"estado": "presentado"}).status_code == 409
+
+
+def test_fecha_de_corte_antes_del_contrato_da_422(client):
+    client.post("/api/contratos", json=CONTRATO)
+    assert client.post("/api/cortes", json={**CORTE, "fecha_corte": "2025-12-01"}).status_code == 422
+
+
+def test_actividades_no_superan_el_valor_del_contrato(client):
+    client.post("/api/contratos", json=CONTRATO)
+    assert client.post("/api/actividades", json={**ACTIVIDAD, "cantidad_contratada": 6}).status_code == 409
+    assert client.post("/api/actividades", json=ACTIVIDAD).status_code == 201
+    # Al editar, la misma actividad no cuenta dos veces
+    assert client.put("/api/actividades/1", json={**ACTIVIDAD, "cantidad_ejecutada": 1}).status_code == 200
+    # El contrato no puede quedar valiendo menos que sus actividades
+    assert client.put("/api/contratos/1", json={**CONTRATO, "valor_contrato": 1000}).status_code == 409
+
+
+def test_relacion_muchos_a_muchos_entre_cortes_y_actividades(client):
+    client.post("/api/contratos", json=CONTRATO)
+    client.post("/api/contratos", json={**CONTRATO, "numero_contrato": "C-002"})
+    client.post("/api/actividades", json={**ACTIVIDAD, "cantidad_contratada": 2})
+    client.post("/api/actividades", json={**ACTIVIDAD, "cantidad_contratada": 2, "nombre_actividad": "Piso"})
+    client.post("/api/actividades", json={**ACTIVIDAD, "contrato_id": 2})
+    client.post("/api/cortes", json=CORTE)
+    client.post("/api/cortes", json={**CORTE, "numero_corte": 2, "valor_bruto": 1000000})
+    assert len(client.put("/api/cortes/1/actividades", json=[1, 2]).json()) == 2
+    assert len(client.put("/api/cortes/2/actividades", json=[1]).json()) == 1
+    # Una actividad de otro contrato no se puede cobrar en este corte
+    assert client.put("/api/cortes/1/actividades", json=[3]).status_code == 409
+    # Una actividad incluida en un corte no se puede eliminar
+    assert client.delete("/api/actividades/1").status_code == 409
+
+
+def test_soporte_valida_contenido_y_tamano(client):
+    client.post("/api/contratos", json=CONTRATO)
+    client.post("/api/cortes", json=CORTE)
+    falso = client.post("/api/cortes/1/soporte", files={"archivo": ("foto.png", b"no soy imagen", "image/png")})
+    assert falso.status_code == 422
+    grande = client.post("/api/cortes/1/soporte",
+                         files={"archivo": ("acta.pdf", b"%PDF" + b"0" * (5 * 1024 * 1024), "application/pdf")})
+    assert grande.status_code == 422
+    assert client.post("/api/cortes/1/soporte", files={"archivo": ("foto.png", PNG, "image/png")}).status_code == 200
+    assert "soporte-miniatura" in client.get("/contratos/1").text
+
+
+def test_formularios_muestran_errores_en_espanol(client):
+    r = client.post("/contratos/nuevo", data={**CONTRATO, "nombre_obra": "AB"})
+    assert r.status_code == 422 and "Nombre de la obra: debe tener al menos 3 caracteres" in r.text
+
+
+def test_editar_contrato_y_actividad_desde_la_web(client):
+    client.post("/api/contratos", json=CONTRATO)
+    client.post("/api/actividades", json=ACTIVIDAD)
+    assert client.get("/contratos/1/editar").status_code == 200
+    r = client.post("/contratos/1/editar", data={**CONTRATO, "nombre_obra": "Campus editado"}, follow_redirects=False)
+    assert r.status_code == 303 and client.get("/api/contratos/1").json()["nombre_obra"] == "Campus editado"
+    datos = {k: v for k, v in ACTIVIDAD.items() if k != "contrato_id"}
+    r = client.post("/contratos/1/actividades/1/editar", data={**datos, "cantidad_ejecutada": 3}, follow_redirects=False)
+    assert r.status_code == 303 and client.get("/api/actividades/1").json()["cantidad_ejecutada"] == 3
+    r = client.post("/contratos/1/actividades/1/editar", data={**datos, "cantidad_ejecutada": 9})
+    assert r.status_code == 422 and "no puede superar" in r.text
+
+
+def test_reportes_con_datos_de_ejemplo(client):
+    from app.database import get_session
+    from app.seed import cargar_datos_demo
+
+    sesion = next(app.dependency_overrides[get_session]())
+    assert cargar_datos_demo(sesion) is True
+    assert cargar_datos_demo(sesion) is False  # no duplica si ya hay datos
+    resumen = client.get("/api/reportes/resumen").json()
+    assert resumen["totales"]["contratos"] == 4 and resumen["cortes_por_estado"]["aprobado"]["cantidad"] == 4
+    pagina = client.get("/reportes")
+    assert pagina.status_code == 200 and "grafica-contratos" in pagina.text and "OC-2026-001" in pagina.text

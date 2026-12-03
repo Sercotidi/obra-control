@@ -32,12 +32,30 @@
     </div>
 </div>
 
+<div class="columns">
+    <div class="column">
+        <a href="/reportes" class="box has-text-centered">
+            <p class="heading">Valor total contratado</p>
+            <p class="title is-4">{{ resumen.valor_contratado | pesos }}</p>
+            <p class="is-size-7 has-text-link">Ver reportes y gráficas →</p>
+        </a>
+    </div>
+    <div class="column">
+        <a href="/contratos" class="box has-text-centered">
+            <p class="heading">Cortes por aprobar</p>
+            <p class="title is-4">{{ resumen.por_aprobar }}</p>
+            <p class="is-size-7 has-text-link">Revisar contratos →</p>
+        </a>
+    </div>
+</div>
+
 <div class="content">
     <h3>¿Cómo se usa?</h3>
     <ol>
         <li>Registra un <a href="/contratos/nuevo">contrato</a> con el subcontratista.</li>
         <li>Entra al detalle del contrato y agrega sus actividades (cantidades y precios).</li>
-        <li>Registra los cortes de cobro y, si quieres, sube el acta o foto de soporte.</li>
+        <li>Registra los cortes de cobro, marca las actividades que cobra y, si quieres, sube el acta o foto de soporte.</li>
+        <li>Consulta el avance de obra y de cobro en <a href="/reportes">Reportes</a>.</li>
     </ol>
     <p>También puedes probar todo desde la <a href="/docs">documentación de la API</a>.</p>
 </div>
