@@ -68,6 +68,20 @@ def actualizar_corte(corte_id: int, datos: CorteBase, session: Session = Depends
     return corte
 
 
+@router.patch("/{corte_id}/estado", response_model=Corte)
+def cambiar_estado(corte_id: int, estado: EstadoCorte, session: Session = Depends(get_session)):
+    corte = obtener_o_404(session, Corte, corte_id)
+    # Regla: un corte aprobado no se modifica
+    if corte.estado == EstadoCorte.aprobado:
+        raise HTTPException(status_code=409, detail="Un corte aprobado no se puede modificar")
+    corte.estado = estado
+    corte.actualizado_en = ahora()
+    session.add(corte)
+    session.commit()
+    session.refresh(corte)
+    return corte
+
+
 @router.delete("/{corte_id}")
 def eliminar_corte(corte_id: int, session: Session = Depends(get_session)):
     corte = obtener_o_404(session, Corte, corte_id)
@@ -79,6 +93,7 @@ def eliminar_corte(corte_id: int, session: Session = Depends(get_session)):
     session.add(corte)
     session.commit()
     return {"mensaje": f"Corte {corte_id} eliminado (queda en el histórico)"}
+
 
 @router.post("/{corte_id}/soporte", response_model=Corte)
 def subir_soporte(corte_id: int, archivo: UploadFile = File(...), session: Session = Depends(get_session)):

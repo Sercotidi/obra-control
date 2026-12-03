@@ -124,6 +124,7 @@ def detalle_contrato(request: Request, contrato_id: int, error: Optional[str] = 
     return templates.TemplateResponse(request, "contratos/detalle.html", {
         "contrato": contrato, "actividades": lista_actividades, "cortes": lista_cortes,
         "valor_ejecutado": valor_ejecutado, "valor_aprobado": valor_aprobado, "avance": avance, "error": error,
+        "estados": list(EstadoCorte),
     })
 
 
@@ -136,6 +137,25 @@ def desactivar_contrato(contrato_id: int, session: Session = Depends(get_session
             raise
         return RedirectResponse(f"/contratos/{contrato_id}?error={quote(error.detail)}", status_code=303)
     return RedirectResponse("/contratos", status_code=303)
+
+
+@router.post("/contratos/{contrato_id}/activar")
+def activar_contrato(contrato_id: int, session: Session = Depends(get_session)):
+    contratos.activar_contrato(contrato_id, session)
+    return RedirectResponse(f"/contratos/{contrato_id}", status_code=303)
+
+
+@router.post("/contratos/{contrato_id}/cortes/{corte_id}/estado")
+def cambiar_estado_corte(contrato_id: int, corte_id: int, estado: EstadoCorte = Form(...),
+                         session: Session = Depends(get_session)):
+    corte = obtener_o_404(session, Corte, corte_id)
+    if corte.contrato_id != contrato_id:
+        raise HTTPException(status_code=404, detail=f"Corte {corte_id} no existe en este contrato")
+    try:
+        cortes.cambiar_estado(corte_id, estado, session)
+    except HTTPException as error:
+        return RedirectResponse(f"/contratos/{contrato_id}?error={quote(error.detail)}", status_code=303)
+    return RedirectResponse(f"/contratos/{contrato_id}", status_code=303)
 
 
 @router.get("/contratos/{contrato_id}/actividades/nueva", response_class=HTMLResponse)

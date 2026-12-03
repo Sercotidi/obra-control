@@ -64,6 +64,17 @@ def actualizar_contrato(contrato_id: int, datos: ContratoBase, session: Session 
     return contrato
 
 
+@router.patch("/{contrato_id}/activar", response_model=Contrato)
+def activar_contrato(contrato_id: int, session: Session = Depends(get_session)):
+    contrato = obtener_o_404(session, Contrato, contrato_id)
+    contrato.activo = True
+    contrato.actualizado_en = ahora()
+    session.add(contrato)
+    session.commit()
+    session.refresh(contrato)
+    return contrato
+
+
 @router.delete("/{contrato_id}")
 def eliminar_contrato(contrato_id: int, session: Session = Depends(get_session)):
     contrato = obtener_o_404(session, Contrato, contrato_id)
