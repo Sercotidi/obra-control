@@ -10,7 +10,7 @@
     <div class="level">
         <div class="level-left">
             <div>
-                <h1 class="title">{{ contrato.numero_contrato }} · {{ contrato.nombre_obra }}</h1>
+                <h1 class="title is-3">{{ contrato.numero_contrato }} · {{ contrato.nombre_obra }}</h1>
                 <p class="subtitle is-6">
                     Cliente: <strong>{{ contrato.empresa_cliente }}</strong> ·
                     Contratista: <strong>{{ contrato.nombre_contratista }}</strong>
@@ -105,6 +105,7 @@
         {% endif %}
     </div>
     {% if cortes %}
+    {% if contrato.activo %}<p class="help mb-2">Cambia el estado de un corte con la lista. Un corte aprobado ya no se puede cambiar.</p>{% endif %}
     <div class="table-container">
         <table class="table is-fullwidth is-striped is-hoverable">
             <thead>
@@ -116,7 +117,21 @@
                 <td>{{ c.numero_corte }}</td>
                 <td>{{ c.fecha_corte.strftime('%d/%m/%Y') }}</td>
                 <td>{{ c.valor_bruto | pesos }}</td>
-                <td><span class="tag {{ COLOR_ESTADO[c.estado.value] }}">{{ c.estado.value }}</span></td>
+                <td>
+                    {% if contrato.activo and c.estado.value != 'aprobado' %}
+                    <form method="post" action="/contratos/{{ contrato.id }}/cortes/{{ c.id }}/estado">
+                        <div class="select is-small is-rounded">
+                            <select name="estado" onchange="this.form.submit()" aria-label="Cambiar estado del corte">
+                                {% for estado in estados %}
+                                <option value="{{ estado.value }}" {% if c.estado == estado %}selected{% endif %}>{{ estado.value }}</option>
+                                {% endfor %}
+                            </select>
+                        </div>
+                    </form>
+                    {% else %}
+                    <span class="tag {{ COLOR_ESTADO[c.estado.value] }}">{{ c.estado.value }}</span>
+                    {% endif %}
+                </td>
                 <td>{{ c.observaciones or '—' }}</td>
                 <td>
                     {% if c.soporte_path %}
@@ -144,6 +159,12 @@
           onsubmit="return confirm('¿Seguro que quieres desactivar este contrato?');">
         <button class="button is-danger is-outlined" type="submit">
             <span class="icon"><i class="mdi mdi-archive"></i></span><span>Desactivar contrato</span>
+        </button>
+    </form>
+    {% else %}
+    <form method="post" action="/contratos/{{ contrato.id }}/activar">
+        <button class="button is-success is-outlined" type="submit">
+            <span class="icon"><i class="mdi mdi-restore"></i></span><span>Reactivar contrato</span>
         </button>
     </form>
     {% endif %}
